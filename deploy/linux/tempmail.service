@@ -1,5 +1,5 @@
 [Unit]
-Description=TempMail ultra-light email automation API
+Description=Pan-TempMail email automation API
 After=network-online.target
 Wants=network-online.target
 
