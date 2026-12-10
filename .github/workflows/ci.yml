@@ -78,7 +78,7 @@ jobs:
           # mengevaluasi deteksi OS, URL rilis, validasi port, dan validasi aset.
           bash deploy/linux/install.sh --dry-run --os linux --arch amd64
           bash deploy/linux/install.sh --dry-run --os linux --arch arm64
-          bash deploy/linux/install.sh --dry-run --os darwin --arch arm64
+          bash deploy/linux/install.sh --dry-run --os macos --arch arm64
           bash deploy/linux/install.sh --dry-run --os windows --arch amd64
           bash deploy/linux/install.sh --dry-run --version v9.9.9
           if bash deploy/linux/install.sh --dry-run --port 99999 >/dev/null 2>&1; then
