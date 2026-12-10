@@ -227,6 +227,13 @@ func cfZoneIDForFix(record repository.CFDomain, client *cloudflare.Client) (stri
 	return zone.ID, nil
 }
 
+// cfNormalizeDNSValue menyamakan nilai catatan DNS sebelum dibandingkan: Cloudflare
+// mengembalikan nama/content dengan atau tanpa titik akhir tergantung endpoint, dan
+// perbedaan itu dulu membuat MX yang sudah benar terlihat "hilang" sekaligus "konflik".
+func cfNormalizeDNSValue(value string) string {
+	return strings.TrimSuffix(strings.TrimSpace(value), ".")
+}
+
 // cfMissingDNSRecords lists the records Cloudflare requires for Email Routing that the zone
 // does not have yet. The comparison ignores record ids, so a repaired zone stops being missing.
 func cfMissingDNSRecords(required, existing []cloudflare.DNSRecord) []cloudflare.DNSRecord {
@@ -234,8 +241,9 @@ func cfMissingDNSRecords(required, existing []cloudflare.DNSRecord) []cloudflare
 	for _, want := range required {
 		found := false
 		for _, have := range existing {
-			sameName := strings.EqualFold(strings.TrimSuffix(have.Name, "."), strings.TrimSuffix(want.Name, "."))
-			if strings.EqualFold(have.Type, want.Type) && sameName && strings.EqualFold(have.Content, want.Content) {
+			sameName := strings.EqualFold(cfNormalizeDNSValue(have.Name), cfNormalizeDNSValue(want.Name))
+			sameContent := strings.EqualFold(cfNormalizeDNSValue(have.Content), cfNormalizeDNSValue(want.Content))
+			if strings.EqualFold(have.Type, want.Type) && sameName && sameContent {
 				found = true
 				break
 			}
@@ -253,7 +261,7 @@ func cfMXConflicts(required, existing []cloudflare.DNSRecord) []cloudflare.DNSRe
 	wanted := map[string]bool{}
 	for _, rec := range required {
 		if strings.EqualFold(rec.Type, "MX") {
-			wanted[strings.ToLower(strings.TrimSpace(rec.Content))] = true
+			wanted[strings.ToLower(cfNormalizeDNSValue(rec.Content))] = true
 		}
 	}
 	conflicts := []cloudflare.DNSRecord{}
@@ -261,7 +269,7 @@ func cfMXConflicts(required, existing []cloudflare.DNSRecord) []cloudflare.DNSRe
 		if !strings.EqualFold(rec.Type, "MX") {
 			continue
 		}
-		if wanted[strings.ToLower(strings.TrimSpace(rec.Content))] {
+		if wanted[strings.ToLower(cfNormalizeDNSValue(rec.Content))] {
 			continue
 		}
 		conflicts = append(conflicts, rec)

@@ -903,3 +903,24 @@ func issueFixable(issues []checkIssueJSON, key string) bool {
 	}
 	return false
 }
+
+// Cloudflare bisa mengembalikan nama/content dengan titik akhir tergantung endpoint. MX
+// dengan isi yang sama tidak boleh dilaporkan hilang atau konflik hanya karena titik itu.
+func TestCFDomainCheckIgnoresTrailingDotInDNSValues(t *testing.T) {
+	stub := newCheckStub()
+	r := setupCheckDomain(t, stub)
+	stub.removeRecords("MX", "domain-a.invalid")
+	priority := 10
+	stub.addRecord("MX", "domain-a.invalid.", "route1.mx.cloudflare.net.", false, &priority)
+
+	view := checkDomain(t, r, "domain-a.invalid")
+	if len(view.EmailDNS.Missing) != 0 {
+		t.Fatalf("MX dengan titik akhir tidak boleh dianggap hilang: %+v", view.EmailDNS.Missing)
+	}
+	if len(view.EmailDNS.Conflicts) != 0 {
+		t.Fatalf("MX yang sama tidak boleh dianggap konflik: %+v", view.EmailDNS.Conflicts)
+	}
+	if !view.EmailDNS.Ready {
+		t.Fatalf("email dns seharusnya siap: %+v", view.EmailDNS)
+	}
+}
