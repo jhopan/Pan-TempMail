@@ -228,15 +228,13 @@ func cfZoneIDForFix(record repository.CFDomain, client *cloudflare.Client) (stri
 }
 
 // cfNormalizeDNSValue menyamakan nilai catatan DNS sebelum dibandingkan. Cloudflare
-// mengembalikan nama/content dengan atau tanpa titik akhir tergantung endpoint, dan content
-// TXT datang dengan kutip di satu endpoint serta tanpa kutip di endpoint lain. Tanpa
-// penyeragaman ini, catatan yang sudah benar terlihat "hilang" sekaligus "konflik".
-// Kutip TXT adalah teks literal, jadi isinya dikembalikan apa adanya tanpa memotong titik.
+// mengembalikan nama/content dengan atau tanpa titik akhir tergantung endpoint, TXT datang
+// dengan kutip di satu endpoint dan tanpa kutip di endpoint lain, dan TXT panjang bisa dipecah
+// menjadi beberapa potongan ber-kutip. Kutip serta spasi/baris berlebih dibuang supaya catatan
+// yang sama tidak dilaporkan hilang; perbandingan ini hanya untuk laporan, bukan untuk menulis.
 func cfNormalizeDNSValue(value string) string {
-	value = strings.TrimSpace(value)
-	if len(value) >= 2 && strings.HasPrefix(value, `"`) && strings.HasSuffix(value, `"`) {
-		return value[1 : len(value)-1]
-	}
+	value = strings.ReplaceAll(value, `"`, "")
+	value = strings.Join(strings.Fields(value), " ")
 	return strings.TrimSuffix(value, ".")
 }
 
@@ -587,11 +585,13 @@ func cfWebHostIssues(db *sql.DB, record repository.CFDomain, view *cfDomainCheck
 	}
 	zone, err := client.FindZoneForHost(webHost)
 	if err != nil {
+		// Hostname bisa dilayani tunnel milik akun lain (mis. domain brand terpisah). Itu bukan
+		// kesalahan zona email, jadi dilaporkan sebagai peringatan yang tidak bisa diperbaiki di sini.
 		issues = append(issues, cfIssueView{
 			Key:     cfIssueCNAME,
-			Level:   cfLevelBad,
+			Level:   cfLevelWarn,
 			Fixable: false,
-			Message: "Zone untuk web host " + webHost + " tidak ditemukan: " + err.Error(),
+			Message: "Zone web host " + webHost + " tidak dikelola profil mana pun (hostname tetap bisa dilayani tunnel di luar akun tersambung): " + err.Error(),
 		})
 		return issues
 	}

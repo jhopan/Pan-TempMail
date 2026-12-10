@@ -311,8 +311,11 @@ func (c *Client) DeleteWorker(accountID, name string) error {
 
 // WorkerScript reports whether the account already holds a Worker script with that name, so a
 // stored deploy flag can be checked against Cloudflare instead of being trusted.
+//
+// Endpoint /settings dipakai, bukan badan skrip: badan skrip berbentuk multipart sehingga
+// decode JSON gagal dan seluruh isi skrip ikut tertulis di pesan error.
 func (c *Client) WorkerScript(accountID, name string) (bool, error) {
-	path := "/accounts/" + url.PathEscape(accountID) + "/workers/scripts/" + url.PathEscape(name)
+	path := "/accounts/" + url.PathEscape(accountID) + "/workers/scripts/" + url.PathEscape(name) + "/settings"
 	if _, err := c.doJSON(http.MethodGet, path, nil); err != nil {
 		if hasStatus(err, http.StatusNotFound) {
 			return false, nil

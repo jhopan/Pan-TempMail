@@ -471,3 +471,26 @@ func TestTunnelToken(t *testing.T) {
 		t.Fatalf("request = %s %s", cap.method, cap.path)
 	}
 }
+
+// Badan skrip dikembalikan sebagai multipart, jadi keberadaan Worker dibaca dari endpoint
+// settings yang menjawab JSON: 200 berarti ada, 404 berarti belum.
+func TestWorkerScriptReadsSettingsEndpoint(t *testing.T) {
+	client, cap := newStub(t, jsonStub(t, http.StatusOK, `{"success":true,"errors":[],"result":{"bindings":[]}}`))
+
+	exists, err := client.WorkerScript("acc-1", "tempmailbyjhopanstore")
+	if err != nil || !exists {
+		t.Fatalf("WorkerScript = %v, %v", exists, err)
+	}
+	if cap.path != "/accounts/acc-1/workers/scripts/tempmailbyjhopanstore/settings" {
+		t.Fatalf("path = %s", cap.path)
+	}
+}
+
+func TestWorkerScriptMissingIsFalse(t *testing.T) {
+	client, _ := newStub(t, jsonStub(t, http.StatusNotFound, `{"success":false,"errors":[{"code":10007,"message":"workers.api.error.script_not_found"}],"result":null}`))
+
+	exists, err := client.WorkerScript("acc-1", "absent")
+	if err != nil || exists {
+		t.Fatalf("WorkerScript = %v, %v", exists, err)
+	}
+}
