@@ -54,6 +54,26 @@ Use a test domain and test recipient. Never run a destructive routing change aga
 - Do not put real tokens, mail bodies, credentials, or personal addresses into fixtures.
 - Temp SQLite databases go under test temp directories and are removed after tests.
 
+## Dependency audits
+
+CI memeriksa advisory yang dikenal pada dependensi kedua bahasa, tepat setelah langkah `go test`:
+
+| Langkah | Perintah | Ambang |
+|---|---|---|
+| Vulnerability scan (Go) | `go install golang.org/x/vuln/cmd/govulncheck@latest`, lalu `govulncheck ./...` dari `receiver/` | semua temuan menggagalkan job |
+| Vulnerability scan (Worker) | `npm install --package-lock-only --no-audit --no-fund`, lalu `npm audit --audit-level=critical` di `cloudflare-worker/` | hanya critical menggagalkan job |
+
+`govulncheck` menganalisis kode Go beserta dependensinya, jadi advisory pada modul yang dipakai tidak lolos CI tanpa terlihat.
+
+Untuk Worker ambangnya sengaja hanya `critical`: semua dependensi di `cloudflare-worker/` adalah devDependency build-time (wrangler) yang tidak ikut terkirim ke Worker yang dideploy, jadi temuan high atau moderate di sana bukan risiko runtime. Lockfile Worker tidak di-commit, karena itu langkah ini membuatnya lebih dulu dengan `--package-lock-only` supaya `npm audit` punya pohon dependensi tanpa instalasi penuh.
+
+Menjalankan lokal:
+
+```bash
+cd receiver && govulncheck ./...
+cd cloudflare-worker && npm install --package-lock-only && npm audit --audit-level=critical
+```
+
 ## Definition of done
 
 ```text

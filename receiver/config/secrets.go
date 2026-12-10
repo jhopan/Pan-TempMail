@@ -20,7 +20,11 @@ import (
 )
 
 // ManagedSecrets adalah nama lingkungan yang dibuat otomatis saat kosong.
-var ManagedSecrets = []string{"JWT_SECRET", "EMAIL_API_KEY"}
+// SECRET_KEY memisahkan kunci enkripsi token Cloudflare dari JWT_SECRET, jadi mengganti
+// kunci sesi tidak otomatis membuka/mengunci token tersimpan. WORKER_SIGNING_SECRET
+// membuat Worker selalu menandatangani body yang dikirim ke server (HMAC), bukan hanya
+// mengandalkan API key.
+var ManagedSecrets = []string{"JWT_SECRET", "EMAIL_API_KEY", "SECRET_KEY", "WORKER_SIGNING_SECRET"}
 
 // DefaultSecretsPath menentukan lokasi berkas rahasia: SECRETS_FILE, atau di samping DB,
 // atau ./data/secrets.env kalau keduanya tidak diset.

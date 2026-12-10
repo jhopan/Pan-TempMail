@@ -410,6 +410,7 @@ Every route below lives under `/api/admin/cloudflare` and requires role `admin`.
 | PUT | `/tunnel` | `{"web_host","name"}` | tunnel status |
 | POST | `/tunnel/create` | `{"name","web_host"}` | tunnel id, connector token, install commands |
 | POST | `/tunnel/cname` | `{}` | ensures the web-host CNAME: `{"web_host","expected","created","existing","zone"}` |
+| POST | `/tunnel/ingress` | `{"web_host"?,"port"?}` | sets the public hostname: `{"tunnel_id","web_host","service","ingress":[{"hostname","service"}]}` |
 | GET | `/copies` | - | `{"destinations":[...]}` |
 | PUT | `/copies` | `{"destinations":[...]}` | destinations plus profiles that need a redeploy |
 | POST | `/import` | `{"state":{...}}` | counts imported from an old state file |
@@ -455,6 +456,7 @@ shows the real reason instead of a silent failure.
 - Adding a domain resolves its zone with the profile token and refuses zones that are missing or not `active`.
 - Adding a domain from a **different Cloudflare account** is the same flow with a second profile: create the profile, then add the domain and select that profile. The Worker is uploaded per profile, so every profile needs its own `deploy-worker` before its domains can route.
 - DNS writes are additive only: `POST /tunnel/cname` and the `cname`/`email_dns` parts of `POST /domains/{domain}/fix` create what is missing. No endpoint deletes DNS records.
+- `POST /tunnel/ingress` writes the remotely managed tunnel configuration. It reads the current ingress first, replaces the rule for `web_host` in place when it exists, appends it before the catch-all otherwise, keeps every other rule and the existing catch-all, and appends an `http_status:404` catch-all when the tunnel has none. The service is always `http://127.0.0.1:<port>`; `web_host` defaults to the stored tunnel web host and `port` to the app's `PORT` (8080). The profile owning the `web_host` zone is used when it resolves, otherwise the active profile.
 - `routing:true` enables Email Routing, then sets the catch-all to the Worker. `routing:false` disables the catch-all only.
 - (1) `unlock_dns:true` is **destructive and off by default**: Cloudflare documents `DELETE /zones/{id}/email/routing/dns` as *"Disable your Email Routing zone. Also removes additional MX records previously required for Email Routing to work."* Mail for that domain stops until the Email Routing records exist again, which `POST /domains/{domain}/fix` with `email_dns:true` can restore. The panel labels it "matikan CF" and asks for confirmation; the setup scripts never send it.
 - Deleting a domain removes it from Pan-TempMail only; Cloudflare DNS, zone, and routing stay untouched.

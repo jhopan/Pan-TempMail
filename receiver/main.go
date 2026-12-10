@@ -62,6 +62,9 @@ func main() {
 	if port == "" {
 		port = "8080"
 	}
+	// BIND_ADDR membatasi antarmuka: kosong berarti semua (LAN), "127.0.0.1" berarti
+	// hanya mesin ini. Nilai boleh berisi host saja; port tetap dari PORT.
+	bindAddr := strings.TrimSpace(os.Getenv("BIND_ADDR"))
 	banner := "\n==============================================\n  " + siteName + " " + version + "\n        Credit JhopanStore\n==============================================\n"
 	log.Println(banner)
 
@@ -81,8 +84,12 @@ func main() {
 	r := api.SetupRouter()
 
 	// Graceful shutdown
+	listenAddr := ":" + port
+	if bindAddr != "" {
+		listenAddr = bindAddr + ":" + port
+	}
 	srv := &http.Server{
-		Addr:         ":" + port,
+		Addr:         listenAddr,
 		Handler:      r,
 		ReadTimeout:  10 * time.Second,
 		WriteTimeout: 0, // SSE needs no write timeout
@@ -91,7 +98,7 @@ func main() {
 
 	// Start server in goroutine
 	go func() {
-		log.Printf("HTTP server listening on :%s", port)
+		log.Printf("HTTP server listening on %s", listenAddr)
 		if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
 			log.Fatalf("http: %v", err)
 		}

@@ -112,3 +112,30 @@ func TestSecretWithoutJWTSecretFailsClosed(t *testing.T) {
 		t.Fatalf("plain = %q", plain)
 	}
 }
+
+// Token yang disegel sebelum SECRET_KEY ada tetap harus bisa dibuka: pembacaan mencoba
+// SECRET_KEY lebih dulu, lalu JWT_SECRET.
+func TestOpenSecretFallsBackToJWTSecret(t *testing.T) {
+	t.Setenv("JWT_SECRET", "jwt-lama")
+	t.Setenv("SECRET_KEY", "")
+	sealed, err := SealSecret("token-cloudflare")
+	if err != nil {
+		t.Fatalf("seal: %v", err)
+	}
+
+	t.Setenv("SECRET_KEY", "kunci-baru")
+	opened, err := OpenSecret(sealed)
+	if err != nil {
+		t.Fatalf("open dengan SECRET_KEY aktif: %v", err)
+	}
+	if opened != "token-cloudflare" {
+		t.Fatalf("nilai = %q", opened)
+	}
+
+	// Kedua kunci tidak cocok: pembacaan harus gagal, bukan mengembalikan nilai palsu.
+	t.Setenv("SECRET_KEY", "kunci-lain")
+	t.Setenv("JWT_SECRET", "jwt-lain")
+	if _, err := OpenSecret(sealed); err == nil {
+		t.Fatal("tidak ada kunci yang cocok, seharusnya gagal membuka")
+	}
+}

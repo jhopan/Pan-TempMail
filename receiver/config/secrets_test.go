@@ -26,8 +26,8 @@ func TestEnsureSecretsGeneratesAndPersists(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ensure secrets: %v", err)
 	}
-	if len(created) != 2 {
-		t.Fatalf("created = %v, ingin dua rahasia", created)
+	if len(created) != len(ManagedSecrets) {
+		t.Fatalf("created = %v, ingin %d rahasia", created, len(ManagedSecrets))
 	}
 	for _, key := range ManagedSecrets {
 		if strings.TrimSpace(env[key]) == "" {
@@ -75,8 +75,8 @@ func TestEnsureSecretsPrefersEnvironment(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ensure: %v", err)
 	}
-	if len(created) != 1 || created[0] != "EMAIL_API_KEY" {
-		t.Fatalf("created = %v, ingin hanya EMAIL_API_KEY", created)
+	if len(created) == 0 || created[0] == "JWT_SECRET" {
+		t.Fatalf("created = %v, JWT_SECRET tidak boleh dibuat ulang", created)
 	}
 	if env["JWT_SECRET"] != "dari-environment" {
 		t.Errorf("JWT_SECRET ditimpa: %q", env["JWT_SECRET"])
@@ -105,8 +105,8 @@ func TestEnsureSecretsKeepsManualValues(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ensure: %v", err)
 	}
-	if len(created) != 1 || created[0] != "EMAIL_API_KEY" {
-		t.Fatalf("created = %v, ingin hanya EMAIL_API_KEY", created)
+	if len(created) == 0 || created[0] == "JWT_SECRET" {
+		t.Fatalf("created = %v, JWT_SECRET dari berkas tidak boleh dibuat ulang", created)
 	}
 	if env["JWT_SECRET"] != "manual-dari-berkas" {
 		t.Errorf("JWT_SECRET dari berkas tidak dipakai: %q", env["JWT_SECRET"])

@@ -30,7 +30,7 @@ No Maddy, PostgreSQL, Node.js runtime, Nginx, or public port 25 is required for 
 | Package | Responsibility |
 |---|---|
 | `receiver/main.go` | config load, DB, SMTP start, HTTP server, graceful shutdown |
-| `receiver/api` | Gin routes, CORS, SSE handler/rate limits |
+| `receiver/api` | Gin routes, security headers, CORS, SSE handler/rate limits |
 | `receiver/events` | shared SSE broker; exists to prevent `api ↔ handlers` import cycle |
 | `receiver/handlers` | inbox, message, attachment, admin bootstrap, HTTP email receive |
 | `receiver/cloudflare` | Cloudflare REST client: zones, Email Routing, DNS records, Worker deploy, tunnel |
@@ -104,6 +104,7 @@ GET    /sse/:email?token=JWT
 /api/admin/cloudflare/domains/:domain/fix      admin JWT (additive repair, never deletes DNS)
 /api/admin/cloudflare/tunnel[/create]     admin JWT
 /api/admin/cloudflare/tunnel/cname        admin JWT (ensures the web-host CNAME)
+/api/admin/cloudflare/tunnel/ingress      admin JWT (points the tunnel hostname at this server)
 /api/admin/cloudflare/copies              admin JWT
 /api/admin/cloudflare/import              admin JWT
 /api/admin/system/status                  admin JWT
@@ -191,6 +192,9 @@ Rules that keep this safe:
 - The Cloudflare zone overrides asset caching with `max-age=14400` for JS/CSS, so **bump `?v=N` in `index.html` and `admin.html` on every JS change**; otherwise a browser can keep an old script for four hours even though the origin already served the new one.
 - The tunnel hostname is web/API transport. It is not necessarily a temp-mail domain.
 - Cloudflare DNS writes from the app are additive only (create what is missing). Removing a DNS record, a zone, or Email Routing stays a human decision, and a non-Cloudflare MX is reported as a conflict instead of being deleted.
+- Every response carries the security headers from `receiver/api/security_headers.go`; keep that middleware first in `SetupRouter`, and keep `'unsafe-inline'` only because the HTML files embed their own style and script.
+- `secrets.env` holds four generated values: `JWT_SECRET`, `EMAIL_API_KEY`, `SECRET_KEY` (Cloudflare token encryption; reads still fall back to `JWT_SECRET` for older rows) and `WORKER_SIGNING_SECRET` (Worker HMAC). Environment always wins and is never written to the file.
+- `BIND_ADDR` (empty = all interfaces, `127.0.0.1` = loopback only) exists for hosts that must not expose the UI to the LAN; the port still comes from `PORT`.
 - Email copies must remain optional and off by default.
 
 ## Platform support state

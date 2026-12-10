@@ -27,6 +27,9 @@ Read in order before changing code:
 - Never commit secrets, tokens, `.env`, databases, backups, cloudflared credentials, admin credentials, or built binaries.
 - Do not silently enable email copies or forwarding.
 - Cloudflare profile tokens/account IDs must not cross profiles.
+- Keep the security headers middleware (`receiver/api/security_headers.go`) first in `SetupRouter`; a response without them is a regression. Do not add HSTS (the LAN path is plain HTTP).
+- Secrets are generated into `secrets.env` when env is empty: `JWT_SECRET`, `EMAIL_API_KEY`, `SECRET_KEY`, `WORKER_SIGNING_SECRET`. Environment values win and are never written to the file; `SECRET_KEY` must keep its fallback read path so previously sealed Cloudflare tokens stay readable.
+- Tunnel public hostnames are set from the panel (`/api/admin/cloudflare/tunnel/ingress`); a write must never drop rules or per-rule fields the app does not manage.
 - **Cloudflare only through a per-profile API token.** Do not reintroduce wrangler, OAuth device flow, a browser tunnel login, or a Node.js dependency; tunnel creation goes through the app API and the connector is installed from the returned commands.
 - Domain removal from menu must not delete Cloudflare DNS/zone/routing unless user explicitly asks.
 - Do not claim Windows/macOS persistent-service support until adapters are written and tested.

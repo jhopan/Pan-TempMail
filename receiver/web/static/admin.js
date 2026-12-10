@@ -168,6 +168,8 @@ const ui = {
   dcFixBtn: document.getElementById('dcFixBtn'),
   domainCheckMsg: document.getElementById('domainCheckMsg'),
   tnCnameBtn: document.getElementById('tnCnameBtn'),
+  tnIngressBtn: document.getElementById('tnIngressBtn'),
+  tnIngressOut: document.getElementById('tnIngressOut'),
   stCheckAllBtn: document.getElementById('stCheckAllBtn'),
   stRail: document.getElementById('stRail'),
   setupSteps: document.getElementById('setupSteps'),
@@ -2537,6 +2539,24 @@ function bindSections() {
       const out = await cf('/tunnel/create', { method: 'POST', body: JSON.stringify(payload) });
       await loadTunnel();
       openModal('Tunnel dibuat', tunnelResultNode(out), ui.tnCreateBtn);
+    });
+  });
+
+  ui.tnIngressBtn.addEventListener('click', function () {
+    const webHost = ui.tnWebHost.value.trim();
+    ui.tnIngressOut.hidden = true;
+    ui.tnIngressOut.textContent = '';
+    run(ui.tnIngressBtn, ui.tunnelMsg, async function () {
+      const out = await cf('/tunnel/ingress', {
+        method: 'POST',
+        body: JSON.stringify({ web_host: webHost }),
+      });
+      const lines = (out.ingress || []).map(function (rule) {
+        return (rule.hostname || '(catch-all)') + ' -> ' + (rule.service || '-');
+      });
+      ui.tnIngressOut.textContent = lines.join('\n');
+      ui.tnIngressOut.hidden = lines.length === 0;
+      message(ui.tunnelMsg, 'ok', 'Public hostname terpasang: ' + (out.web_host || '-') + ' -> ' + (out.service || '-'));
     });
   });
 

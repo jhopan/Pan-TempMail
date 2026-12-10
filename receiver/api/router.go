@@ -153,6 +153,9 @@ func SetupRouter() *gin.Engine {
 	}
 	gin.SetMode(ginMode)
 	r := gin.Default()
+	// Header keamanan dipasang paling awal supaya berlaku untuk semua respons, termasuk 404
+	// dan berkas statis yang disajikan dari biner.
+	r.Use(SecurityHeaders())
 
 	// CORS from environment variable (no hardcoded IPs)
 	corsOrigins := getCORSOrigins()
@@ -300,6 +303,7 @@ func SetupRouter() *gin.Engine {
 		admin.PUT("/cloudflare/tunnel", handlers.CFSetTunnel)
 		admin.POST("/cloudflare/tunnel/create", handlers.CFCreateTunnel)
 		admin.POST("/cloudflare/tunnel/cname", handlers.CFTunnelCNAME)
+		admin.POST("/cloudflare/tunnel/ingress", handlers.CFTunnelIngress)
 		admin.GET("/cloudflare/copies", handlers.CFGetCopies)
 		admin.PUT("/cloudflare/copies", handlers.CFSetCopies)
 		admin.POST("/cloudflare/import", handlers.CFImport)

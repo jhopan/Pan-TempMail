@@ -118,7 +118,11 @@ Empty destination list means OFF. A copy destination must be verified by Cloudfl
 
 - `JWT_SECRET` dan `EMAIL_API_KEY` tidak punya nilai bawaan yang bisa ditebak. Kalau environment tidak menyetelnya, aplikasi membuat nilai acak sekali dan menyimpannya di `<data dir>/secrets.env` dengan izin 0600; nilai dari environment selalu menang, dan berkas yang tidak bisa ditulis membuat aplikasi berhenti dengan pesan yang jelas (bukan diam-diam memakai kunci sementara).
 - Alur pertama kali harus bisa diselesaikan dari browser: aplikasi dinyalakan, halaman login menawarkan pembuatan admin pertama, lalu seluruh setup Cloudflare dilakukan di panel. CLI hanya untuk menyalakan aplikasi, port, dan jaringan.
-- `EMAIL_API_KEY` must protect Worker receive endpoint.
+- `EMAIL_API_KEY` must protect Worker receive endpoint. `WORKER_SIGNING_SECRET` dibuat otomatis seperti rahasia lain sehingga Worker selalu menandatangani body (HMAC `X-Email-Signature`) dan endpoint menolak body tanpa tanda tangan yang benar; Worker harus di-deploy ulang setelah rahasia itu muncul.
+- Token Cloudflare dienkripsi dengan `SECRET_KEY` (bukan turunan `JWT_SECRET`), dan pembacaan menerima kunci lama supaya token yang sudah tersimpan tetap terbuka saat kunci baru ditambahkan.
+- Semua respons HTTP membawa header keamanan: `Content-Security-Policy` (tanpa frame asing, tanpa base/foreign form), `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, `Permissions-Policy`, dan `Cross-Origin-Opener-Policy`. HSTS tidak dikirim karena jalur LAN memakai HTTP.
+- `BIND_ADDR` membatasi antarmuka: kosong berarti semua antarmuka (LAN), `127.0.0.1` berarti hanya mesin itu. Port tetap dari `PORT`.
+- Panel harus bisa memetakan tunnel ke server ini sendiri (`POST /api/admin/cloudflare/tunnel/ingress`) sehingga tidak ada langkah dashboard yang wajib; konfigurasi tunnel yang sudah ada tidak boleh kehilangan aturan atau field yang tidak dikelola aplikasi.
 - Never commit credentials, database files, cloudflared credentials, token files, or built binaries.
 - Copies are explicit opt-in.
 - Input validation at all HTTP boundaries.

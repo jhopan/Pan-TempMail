@@ -119,18 +119,20 @@ Web admin panel (`/admin`, not linked from the inbox UI, admin account required)
 2. Profiles, add the account with its Account ID and token, then activate it.
 3. Domains, add the domain; the zone must be `active` in that account.
 4. Profiles, deploy the Worker for that profile.
-5. Domains, enable routing for the domain (tick `unlock DNS` when MX records are not Cloudflare's).
+5. Tunnel, fill Web host, then press `Pasang public hostname`: the panel writes the tunnel ingress so the public hostname reaches this server on its own `PORT`.
+6. Domains, enable routing for the domain (tick `unlock DNS` when MX records are not Cloudflare's).
 
 Command line (`menutempmail`):
 
 1. `1` account menu: add CF profile with API token/account ID.
 2. `2` domain menu: add active Cloudflare zone to that profile.
 3. `4` buat tunnel lewat API token profil aktif, lalu jalankan perintah `cloudflared service install` yang dikembalikan (langkah root, tanpa login browser).
-4. `5` select profile, deploy Worker for it.
-5. `6` activate routing for one domain.
-6. Send test email to `random@that-domain`.
-7. Verify Worker delivery to Pan-TempMail.
-8. Repeat profile/domain flow for CF B, CF C as needed.
+4. Tunnel di panel web, isi Web host, lalu `Pasang public hostname` supaya ingress tunnel menunjuk ke server ini. Fallback manual: Cloudflare dashboard → Networks → Tunnels → Public Hostname.
+5. `5` select profile, deploy Worker for it.
+6. `6` activate routing for one domain.
+7. Send test email to `random@that-domain`.
+8. Verify Worker delivery to Pan-TempMail.
+9. Repeat profile/domain flow for CF B, CF C as needed.
 
 Existing installs: `menutempmail → 1 → 4` (or the panel's Import card) loads the old
 `/etc/tempmail/cloudflare-state.json` into the database once. Re-running the import is safe.
@@ -138,7 +140,7 @@ Existing installs: `menutempmail → 1 → 4` (or the panel's Import card) loads
 Important:
 
 - Adding a domain needs no service restart: the domain list comes from the database, with `DOMAINS` in the env file as fallback only.
-- One tunnel hostname can serve Workers from domains/profile accounts.
+- One tunnel hostname can serve Workers from domains/profile accounts. `Pasang public hostname` in the Tunnel panel replaces that hostname's ingress rule and keeps the tunnel's other rules and catch-all; it uses the app's own `PORT`, so no dashboard edit is needed. The dashboard path stays as the manual fallback.
 - Every profile has its own Worker deploy and routing action; the tunnel never needs a second login.
 - Copies default OFF. Enabling a copy destination requires Cloudflare destination-address verification in that account.
 - Do not enable catch-all before Worker and tunnel health are working.
@@ -239,7 +241,7 @@ Verified flow, all from `/admin` (no SSH):
    exist in that account is refused with the Cloudflare reason in `detail`.
 3. `Domain` → `Periksa` on that row, then `Rapikan`: this deploys the Worker for that profile, enables
    Email Routing, creates the missing Email Routing records, and creates the web-host CNAME.
-4. `Tunnel` → `Buat CNAME web host` once per web-host zone; the tunnel itself is shared, and every
+4. `Tunnel` → fill the web host, press `Pasang public hostname` to point the tunnel at this server, then `Buat CNAME web host` once per web-host zone; the tunnel itself is shared, and every
    profile's Worker gets the same `TEMPMAIL_SERVER_URL` and `TEMPMAIL_API_KEY` during deploy.
 
 The same is available in `menutempmail`: option `1` adds the profile, `2` adds the domain, `5`

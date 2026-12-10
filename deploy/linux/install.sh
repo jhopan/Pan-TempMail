@@ -516,8 +516,11 @@ if [ ! -f "$ENV_DIR/tempmail.env" ]; then
     printf 'CF_WORKER_NAME=tempmailbyjhopanstore\n'
     printf 'CF_WORKER_COMPAT_DATE=2024-01-01\n'
     printf 'CF_TUNNEL_NAME=tempmailbyjhopanstore\n'
-    printf '# JWT_SECRET dan EMAIL_API_KEY sengaja kosong: aplikasi membuatnya sekali\n'
-    printf '# secara acak ke %s/data/secrets.env (0600) saat start pertama.\n' "$ROOT"
+    printf 'BIND_ADDR=\n'
+    printf '# JWT_SECRET, EMAIL_API_KEY, SECRET_KEY, dan WORKER_SIGNING_SECRET sengaja\n'
+    printf '# kosong: aplikasi membuatnya sekali secara acak ke %s/data/secrets.env\n' "$ROOT"
+    printf '# (0600) saat start pertama. Isi BIND_ADDR=127.0.0.1 kalau panel tidak boleh\n'
+    printf '# dibuka dari LAN.\n'
   } > "$ENV_DIR/tempmail.env"
   chown root:"$APP_USER" "$ENV_DIR/tempmail.env"
   chmod 640 "$ENV_DIR/tempmail.env"

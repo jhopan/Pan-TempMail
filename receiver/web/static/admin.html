@@ -679,8 +679,11 @@
               <button id="tnSaveBtn" class="btn btn-p" type="submit">Simpan setelan</button>
               <button id="tnCreateBtn" class="btn btn-s" type="button">Buat tunnel baru</button>
               <button id="tnCnameBtn" class="btn btn-s" type="button">Buat CNAME web host</button>
+              <button id="tnIngressBtn" class="btn btn-s" type="button">Pasang public hostname</button>
             </div>
           </form>
+          <p class="note">Pasang public hostname mengarahkan hostname publik tunnel ke server ini pada port aplikasi, tanpa membuka dashboard Cloudflare.</p>
+          <pre id="tnIngressOut" class="output" tabindex="0" hidden></pre>
           <p class="note">Pasang, restart, dan logout konektor <span class="mono">cloudflared</span> ada di panel <b>Server</b>.</p>
           <h3>Konektor di server (tanpa API token)</h3>
           <div class="dotgrid" id="tnHostInfo"></div>
@@ -843,8 +846,8 @@
     </div>
   </div>
 
-  <script src="/app/app.js?v=18"></script>
-  <script src="/app/admin.js?v=18"></script>
-  <script src="/app/admin-nav.js?v=18"></script>
+  <script src="/app/app.js?v=19"></script>
+  <script src="/app/admin.js?v=19"></script>
+  <script src="/app/admin-nav.js?v=19"></script>
 </body>
 </html>
