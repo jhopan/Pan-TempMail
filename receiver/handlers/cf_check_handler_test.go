@@ -26,6 +26,7 @@ type checkStub struct {
 	mu              sync.Mutex
 	zones           []map[string]any
 	dnsRecords      []map[string]any
+	quotedTXT       bool
 	catchAllEnabled bool
 	catchAllTarget  string
 	workerExists    bool
@@ -193,9 +194,13 @@ func (s *checkStub) requiredRecords(zoneID string) []map[string]any {
 	if name == "" {
 		return []map[string]any{}
 	}
+	txt := "v=spf1 include:_spf.mx.cloudflare.net ~all"
+	if s.quotedTXT {
+		txt = `"` + txt + `"`
+	}
 	return []map[string]any{
 		{"id": "req-mx", "type": "MX", "name": name, "content": "route1.mx.cloudflare.net", "proxied": false, "ttl": 300, "priority": 10},
-		{"id": "req-txt", "type": "TXT", "name": name, "content": "v=spf1 include:_spf.mx.cloudflare.net ~all", "proxied": false, "ttl": 300},
+		{"id": "req-txt", "type": "TXT", "name": name, "content": txt, "proxied": false, "ttl": 300},
 	}
 }
 
@@ -906,6 +911,24 @@ func issueFixable(issues []checkIssueJSON, key string) bool {
 
 // Cloudflare bisa mengembalikan nama/content dengan titik akhir tergantung endpoint. MX
 // dengan isi yang sama tidak boleh dilaporkan hilang atau konflik hanya karena titik itu.
+// Content TXT dikembalikan dengan kutip oleh endpoint required dan tanpa kutip oleh
+// endpoint dns_records; keduanya harus dianggap catatan yang sama.
+func TestCFDomainCheckIgnoresTXTQuoting(t *testing.T) {
+	stub := newCheckStub()
+	stub.quotedTXT = true
+	r := setupCheckDomain(t, stub)
+	stub.removeRecords("TXT", "domain-a.invalid")
+	stub.addRecord("TXT", "domain-a.invalid", "v=spf1 include:_spf.mx.cloudflare.net ~all", false, nil)
+
+	view := checkDomain(t, r, "domain-a.invalid")
+	if len(view.EmailDNS.Missing) != 0 {
+		t.Fatalf("TXT tanpa kutip tidak boleh dianggap hilang: %+v", view.EmailDNS.Missing)
+	}
+	if !view.EmailDNS.Ready {
+		t.Fatalf("email dns seharusnya siap: %+v", view.EmailDNS)
+	}
+}
+
 func TestCFDomainCheckIgnoresTrailingDotInDNSValues(t *testing.T) {
 	stub := newCheckStub()
 	r := setupCheckDomain(t, stub)

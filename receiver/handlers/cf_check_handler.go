@@ -227,11 +227,17 @@ func cfZoneIDForFix(record repository.CFDomain, client *cloudflare.Client) (stri
 	return zone.ID, nil
 }
 
-// cfNormalizeDNSValue menyamakan nilai catatan DNS sebelum dibandingkan: Cloudflare
-// mengembalikan nama/content dengan atau tanpa titik akhir tergantung endpoint, dan
-// perbedaan itu dulu membuat MX yang sudah benar terlihat "hilang" sekaligus "konflik".
+// cfNormalizeDNSValue menyamakan nilai catatan DNS sebelum dibandingkan. Cloudflare
+// mengembalikan nama/content dengan atau tanpa titik akhir tergantung endpoint, dan content
+// TXT datang dengan kutip di satu endpoint serta tanpa kutip di endpoint lain. Tanpa
+// penyeragaman ini, catatan yang sudah benar terlihat "hilang" sekaligus "konflik".
+// Kutip TXT adalah teks literal, jadi isinya dikembalikan apa adanya tanpa memotong titik.
 func cfNormalizeDNSValue(value string) string {
-	return strings.TrimSuffix(strings.TrimSpace(value), ".")
+	value = strings.TrimSpace(value)
+	if len(value) >= 2 && strings.HasPrefix(value, `"`) && strings.HasSuffix(value, `"`) {
+		return value[1 : len(value)-1]
+	}
+	return strings.TrimSuffix(value, ".")
 }
 
 // cfMissingDNSRecords lists the records Cloudflare requires for Email Routing that the zone
