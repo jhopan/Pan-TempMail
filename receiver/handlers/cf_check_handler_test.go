@@ -27,6 +27,7 @@ type checkStub struct {
 	zones           []map[string]any
 	dnsRecords      []map[string]any
 	quotedTXT       bool
+	chunkedTXT      bool
 	catchAllEnabled bool
 	catchAllTarget  string
 	workerExists    bool
@@ -197,6 +198,10 @@ func (s *checkStub) requiredRecords(zoneID string) []map[string]any {
 	txt := "v=spf1 include:_spf.mx.cloudflare.net ~all"
 	if s.quotedTXT {
 		txt = `"` + txt + `"`
+	}
+	if s.chunkedTXT {
+		// Cloudflare menyimpan TXT panjang sebagai beberapa potongan ber-kutip.
+		txt = `"v=spf1 include:_spf.mx." "cloudflare.net ~all"`
 	}
 	return []map[string]any{
 		{"id": "req-mx", "type": "MX", "name": name, "content": "route1.mx.cloudflare.net", "proxied": false, "ttl": 300, "priority": 10},
@@ -942,6 +947,24 @@ func TestCFDomainCheckIgnoresTrailingDotInDNSValues(t *testing.T) {
 	}
 	if len(view.EmailDNS.Conflicts) != 0 {
 		t.Fatalf("MX yang sama tidak boleh dianggap konflik: %+v", view.EmailDNS.Conflicts)
+	}
+	if !view.EmailDNS.Ready {
+		t.Fatalf("email dns seharusnya siap: %+v", view.EmailDNS)
+	}
+}
+
+// TXT panjang disimpan sebagai potongan ber-kutip; DNS menggabungkannya tanpa pemisah, jadi
+// catatan yang sama tidak boleh dilaporkan hilang.
+func TestCFDomainCheckJoinsChunkedTXTChunks(t *testing.T) {
+	stub := newCheckStub()
+	stub.chunkedTXT = true
+	r := setupCheckDomain(t, stub)
+	stub.removeRecords("TXT", "domain-a.invalid")
+	stub.addRecord("TXT", "domain-a.invalid", "v=spf1 include:_spf.mx.cloudflare.net ~all", false, nil)
+
+	view := checkDomain(t, r, "domain-a.invalid")
+	if len(view.EmailDNS.Missing) != 0 {
+		t.Fatalf("TXT terpotong tidak boleh dianggap hilang: %+v", view.EmailDNS.Missing)
 	}
 	if !view.EmailDNS.Ready {
 		t.Fatalf("email dns seharusnya siap: %+v", view.EmailDNS)

@@ -233,9 +233,18 @@ func cfZoneIDForFix(record repository.CFDomain, client *cloudflare.Client) (stri
 // menjadi beberapa potongan ber-kutip. Kutip serta spasi/baris berlebih dibuang supaya catatan
 // yang sama tidak dilaporkan hilang; perbandingan ini hanya untuk laporan, bukan untuk menulis.
 func cfNormalizeDNSValue(value string) string {
-	value = strings.ReplaceAll(value, `"`, "")
-	value = strings.Join(strings.Fields(value), " ")
-	return strings.TrimSuffix(value, ".")
+	value = strings.TrimSpace(value)
+	if strings.HasPrefix(value, `"`) {
+		// TXT panjang disimpan Cloudflare sebagai beberapa potongan ber-kutip; DNS menggabungkan
+		// potongan tanpa pemisah, jadi perbandingan juga harus begitu.
+		parts := strings.Split(value, `"`)
+		var joined strings.Builder
+		for i := 1; i < len(parts); i += 2 {
+			joined.WriteString(parts[i])
+		}
+		return joined.String()
+	}
+	return strings.TrimSuffix(strings.Join(strings.Fields(value), " "), ".")
 }
 
 // cfMissingDNSRecords lists the records Cloudflare requires for Email Routing that the zone
