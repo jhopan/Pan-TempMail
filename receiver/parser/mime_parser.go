@@ -10,8 +10,51 @@ import (
 
 	"github.com/emersion/go-message"
 	"github.com/emersion/go-message/mail"
-	"golang.org/x/net/html/charset"
+	"golang.org/x/text/encoding"
+	"golang.org/x/text/encoding/charmap"
+	"golang.org/x/text/transform"
 )
+
+// go-message menolak membaca badan email yang mengiklankan charset selain
+// utf-8/us-ascii kecuali `message.CharsetReader` diisi. Tanpa pengisian ini,
+// satu pesan ber-charset windows-1252 membuat SELURUH pesan gagal di-parse
+// (penyebab 400 di endpoint receive: pesan SendGrid x.ai ber-charset
+// "iso-8859-1" ditolak dengan `message: unhandled charset`).
+//
+// Konversinya memakai x/text: label yang dikenal diubah ke UTF-8, label yang
+// tak dikenal dikembalikan apa adanya supaya pesan tetap tersimpan (byte
+// rusak nanti dibersihkan sanitizeUTF8).
+var _ = registerCharsetReader()
+
+func registerCharsetReader() int {
+	charsetTable := map[string]encoding.Encoding{
+		"windows-1252": charmap.Windows1252,
+		"iso-8859-1":   charmap.ISO8859_1,
+		"latin1":       charmap.ISO8859_1,
+		"latin-1":      charmap.ISO8859_1,
+		"iso-8859-2":   charmap.ISO8859_2,
+		"iso-8859-15":  charmap.ISO8859_15,
+		"iso-8859-7":   charmap.ISO8859_7,
+		"iso-8859-9":   charmap.ISO8859_9,
+		"iso-8859-10":  charmap.ISO8859_10,
+		"iso-8859-13":  charmap.ISO8859_13,
+		"iso-8859-14":  charmap.ISO8859_14,
+		"iso-8859-16":  charmap.ISO8859_16,
+		"koi8-r":       charmap.KOI8R,
+		"koi8-u":       charmap.KOI8U,
+		"ascii":        nil,
+		"us-ascii":     nil,
+		"utf-8":        nil,
+	}
+	message.CharsetReader = func(label string, input io.Reader) (io.Reader, error) {
+		enc, ok := charsetTable[strings.ToLower(strings.TrimSpace(label))]
+		if !ok || enc == nil {
+			return input, nil
+		}
+		return transform.NewReader(input, enc.NewDecoder()), nil
+	}
+	return len(charsetTable)
+}
 
 func ParseEmail(r io.Reader) (*ParsedEmail, error) {
 	entity, err := message.Read(r)
@@ -20,11 +63,10 @@ func ParseEmail(r io.Reader) (*ParsedEmail, error) {
 	}
 	result := &ParsedEmail{Attachments: []ParsedAttachment{}}
 	result.Subject = sanitizeUTF8(decodeHeader(entity.Header.Get("Subject")))
-	mediaType, params, _ := entity.Header.ContentType()
+	mediaType, _, _ := entity.Header.ContentType()
 	if !strings.HasPrefix(mediaType, "multipart/") {
 		body, _ := io.ReadAll(entity.Body)
 		decoded := decodeBody(body, entity.Header.Get("Content-Transfer-Encoding"))
-		decoded = convertCharset(decoded, params["charset"])
 		decoded = sanitizeUTF8(decoded)
 		if mediaType == "text/html" {
 			result.HtmlBody = decoded
@@ -46,10 +88,9 @@ func parseParts(mr *mail.Reader, result *ParsedEmail) {
 		}
 		switch h := part.Header.(type) {
 		case *mail.InlineHeader:
-			contentType, params, _ := h.ContentType()
+			contentType, _, _ := h.ContentType()
 			body, _ := io.ReadAll(part.Body)
 			decoded := decodeBody(body, h.Get("Content-Transfer-Encoding"))
-			decoded = convertCharset(decoded, params["charset"])
 			decoded = sanitizeUTF8(decoded)
 			if contentType == "text/plain" && result.TextBody == "" {
 				result.TextBody = decoded
@@ -102,21 +143,6 @@ func decodeBodyBytes(data []byte, encoding string) []byte {
 	default:
 		return data
 	}
-}
-
-func convertCharset(s string, cs string) string {
-	if cs == "" || strings.EqualFold(cs, "utf-8") || strings.EqualFold(cs, "utf8") {
-		return s
-	}
-	reader, err := charset.NewReader(strings.NewReader(s), "text/plain; charset="+cs)
-	if err != nil {
-		return s
-	}
-	converted, err := io.ReadAll(reader)
-	if err != nil {
-		return s
-	}
-	return string(converted)
 }
 
 func sanitizeUTF8(s string) string {
